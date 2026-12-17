@@ -179,7 +179,7 @@
         case 'max_age_years': {
           const d = new Date(String(data[field]));
           if (isNaN(d.getTime())) return null;
-          const ref = data.date ? new Date(data.date) : new Date();
+          const ref = data.date ? new Date(data.date + 'T00:00:00') : new Date();
           const age = (ref - d) / (365.25 * 24 * 3600 * 1000);
           if (!(age >= 0)) return null;
           const allowed = `≤ ${check.years} years old`;
@@ -857,7 +857,7 @@
         const now = new Date();
         const site = SITES.find(s => s.id === siteFilter);
         await db.collection('maintenance_log').add({
-          date: now.toISOString().split('T')[0],
+          date: now.toLocaleDateString('en-CA'), // local YYYY-MM-DD (toISOString is UTC: wrong date after ~6pm CT)
           time: newEntry.time,
           siteId: siteFilter,
           siteName: site?.name || siteFilter,
@@ -961,7 +961,7 @@
                   {filtered.map(entry => (
                     <div key={entry.id} className="p-2 border-b border-slate-700/30 hover:bg-slate-900/30 transition-colors grid grid-cols-12 gap-2 text-sm group">
                       <div className="col-span-2 text-slate-400 font-mono text-xs">
-                        {new Date(entry.date).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })}
+                        {new Date(entry.date + 'T00:00:00').toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })}
                       </div>
                       <div className="col-span-1 text-slate-400 font-mono text-xs">{entry.time}</div>
                       <div className="col-span-2">
@@ -1257,7 +1257,7 @@
       const openForm = (id) => {
         setActiveTemplate(id);
         setSiteId(''); setIdValue(''); setNotes(''); setValues({}); setTech('');
-        setDate(new Date().toISOString().split('T')[0]);
+        setDate(new Date().toLocaleDateString('en-CA'));
       };
       const setVal = (k, val) => setValues(prev => ({ ...prev, [k]: val }));
 
@@ -1404,7 +1404,7 @@
                     <Icon name="X" className="w-5 h-5" />
                   </button>
                 </div>
-                <div className="p-5 max-h-[70vh] overflow-y-auto scrollbar-thin">
+                <div className="p-5">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
                     <div className="col-span-2 sm:col-span-1">
                       <label className="block text-[10px] text-slate-400 mb-1 uppercase font-semibold">Site *</label>
@@ -2419,8 +2419,8 @@
       return (
         <ToleranceCtx.Provider value={flagsByField}>
         <div className="animate-in">
-          <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl overflow-hidden">
-            <div className={`bg-gradient-to-r ${txCls.gradient} to-slate-900 p-5 border-b border-slate-700/50`}>
+          <div className="bg-slate-800/50 border border-slate-700/50 rounded-2xl">
+            <div className={`bg-gradient-to-r ${txCls.gradient} to-slate-900 p-5 border-b border-slate-700/50 rounded-t-2xl`}>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-3">
                   <div className={`w-10 h-10 rounded-lg ${txCls.iconBg} flex items-center justify-center`}>
@@ -2445,12 +2445,12 @@
                 ))}
               </div>
             </div>
-            <div className="p-6 min-h-[65vh] max-h-[75vh] overflow-y-auto">
+            <div className="p-6">
               {renderStep()}
               {step === 7 && tolLoaded && data.siteId && <ToleranceSummary flags={liveFlags} />}
               {step === 7 && !tolLoaded && <p className="mt-4 text-xs text-slate-500">Tolerance config unavailable — readings will be saved without evaluation.</p>}
             </div>
-            <div className="p-5 border-t border-slate-700/50 bg-slate-900/50 flex justify-between items-center gap-3 flex-wrap">
+            <div className="sticky bottom-[76px] md:bottom-0 z-20 p-4 sm:p-5 border-t border-slate-700/50 bg-slate-900/95 backdrop-blur rounded-b-2xl flex justify-between items-center gap-3 flex-wrap">
               {step > 1 ? <button onClick={() => setStep(step - 1)} className="px-5 py-2 rounded-xl bg-slate-700 text-white font-medium">← Back</button> : <div />}
               {liveFlags.length > 0 && (
                 <div className="flex items-center gap-2 text-xs">
@@ -2621,6 +2621,8 @@
     // Date Picker Component
     const DatePicker = ({ value, onChange, disabled }) => {
       const [open, setOpen] = useState(false);
+      // 'days' -> calendar; 'months' -> pick a month of `year`; 'years' -> pick a year
+      const [view, setView] = useState('days');
       const [viewDate, setViewDate] = useState(() => value ? new Date(value + 'T00:00:00') : new Date());
       const ref = useRef(null);
 
@@ -2664,7 +2666,7 @@
         <div className="relative" ref={ref}>
           <button
             type="button"
-            onClick={() => !disabled && setOpen(!open)}
+            onClick={() => { if (disabled) return; setView('days'); setOpen(!open); }}
             disabled={disabled}
             className={`w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5 text-left flex items-center justify-between ${disabled ? 'opacity-70 cursor-not-allowed' : 'hover:border-slate-600 cursor-pointer'}`}
           >
@@ -2677,41 +2679,90 @@
 
           {open && (
             <div className="absolute top-full left-0 mt-2 bg-slate-800 border border-slate-600 rounded-xl shadow-2xl z-50 p-3 w-72">
-              <div className="flex items-center justify-between mb-3">
-                <button type="button" onClick={() => setViewDate(new Date(year, month - 1, 1))} className="p-1.5 hover:bg-slate-700 rounded-lg">
-                  <Icon name="ChevronLeft" className="w-4 h-4 text-slate-400" />
-                </button>
-                <span className="text-white font-semibold text-sm">{monthName}</span>
-                <button type="button" onClick={() => setViewDate(new Date(year, month + 1, 1))} className="p-1.5 hover:bg-slate-700 rounded-lg">
-                  <Icon name="ChevronRight" className="w-4 h-4 text-slate-400" />
-                </button>
-              </div>
-              <div className="grid grid-cols-7 gap-1 mb-1">
-                {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (
-                  <div key={d} className="text-center text-xs font-semibold text-slate-500 py-1">{d}</div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 gap-1">
-                {days.map((day, idx) => {
-                  if (!day) return <div key={idx} className="h-8" />;
-                  const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                  const isSelected = dateStr === value;
-                  const isToday = dateStr === today;
+              {(() => {
+                const navBtn = (dir, onClick, label) => (
+                  <button type="button" onClick={onClick} aria-label={label} className="p-1.5 hover:bg-slate-700 rounded-lg">
+                    <Icon name={dir === 'prev' ? 'ChevronLeft' : 'ChevronRight'} className="w-4 h-4 text-slate-400" />
+                  </button>
+                );
+                const titleBtn = (text, onClick, hint) => (
+                  <button type="button" onClick={onClick} title={hint}
+                    className="px-2 py-1 rounded-lg text-white font-semibold text-sm hover:bg-slate-700 flex items-center gap-1">
+                    {text}<Icon name="ChevronDown" className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                );
+                const cellCls = (selected, current) => `py-2 rounded-lg text-sm font-medium transition-all ${selected ? 'bg-noaa-sky text-white' : current ? 'bg-noaa-sky/20 text-noaa-sky ring-1 ring-noaa-sky/50' : 'text-slate-300 hover:bg-slate-700'}`;
+                const nowY = new Date().getFullYear(), nowM = new Date().getMonth();
+                const selY = value ? Number(value.slice(0, 4)) : null, selM = value ? Number(value.slice(5, 7)) - 1 : null;
+
+                if (view === 'years') {
+                  const start = Math.floor(year / 12) * 12;
+                  const yrs = Array.from({ length: 12 }, (_, k) => start + k);
                   return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => selectDate(day)}
-                      className={`h-8 w-8 rounded-lg text-sm font-medium transition-all flex items-center justify-center mx-auto
-                        ${isSelected ? 'bg-noaa-sky text-white' : isToday ? 'bg-noaa-sky/20 text-noaa-sky ring-1 ring-noaa-sky/50' : 'text-slate-300 hover:bg-slate-700'}`}
-                    >
-                      {day}
-                    </button>
+                    <Fragment>
+                      <div className="flex items-center justify-between mb-3">
+                        {navBtn('prev', () => setViewDate(new Date(year - 12, month, 1)), 'Previous years')}
+                        <span className="text-white font-semibold text-sm">{start} – {start + 11}</span>
+                        {navBtn('next', () => setViewDate(new Date(year + 12, month, 1)), 'Next years')}
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {yrs.map(y => (
+                          <button key={y} type="button" onClick={() => { setViewDate(new Date(y, month, 1)); setView('months'); }}
+                            className={cellCls(y === selY, y === nowY)}>{y}</button>
+                        ))}
+                      </div>
+                    </Fragment>
                   );
-                })}
-              </div>
+                }
+                if (view === 'months') {
+                  return (
+                    <Fragment>
+                      <div className="flex items-center justify-between mb-3">
+                        {navBtn('prev', () => setViewDate(new Date(year - 1, month, 1)), 'Previous year')}
+                        {titleBtn(year, () => setView('years'), 'Choose a year')}
+                        {navBtn('next', () => setViewDate(new Date(year + 1, month, 1)), 'Next year')}
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m, k) => (
+                          <button key={m} type="button" onClick={() => { setViewDate(new Date(year, k, 1)); setView('days'); }}
+                            className={cellCls(year === selY && k === selM, year === nowY && k === nowM)}>{m}</button>
+                        ))}
+                      </div>
+                    </Fragment>
+                  );
+                }
+                return (
+                  <Fragment>
+                    <div className="flex items-center justify-between mb-3">
+                      {navBtn('prev', () => setViewDate(new Date(year, month - 1, 1)), 'Previous month')}
+                      {titleBtn(monthName, () => setView('months'), 'Choose month and year')}
+                      {navBtn('next', () => setViewDate(new Date(year, month + 1, 1)), 'Next month')}
+                    </div>
+                    <div className="grid grid-cols-7 gap-1 mb-1">
+                      {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (
+                        <div key={d} className="text-center text-xs font-semibold text-slate-500 py-1">{d}</div>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-7 gap-1">
+                      {days.map((day, idx) => {
+                        if (!day) return <div key={idx} className="h-8" />;
+                        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        const isSelected = dateStr === value;
+                        const isToday = dateStr === today;
+                        return (
+                          <button key={idx} type="button" onClick={() => selectDate(day)}
+                            className={`h-8 w-8 rounded-lg text-sm font-medium transition-all flex items-center justify-center mx-auto
+                              ${isSelected ? 'bg-noaa-sky text-white' : isToday ? 'bg-noaa-sky/20 text-noaa-sky ring-1 ring-noaa-sky/50' : 'text-slate-300 hover:bg-slate-700'}`}>
+                            {day}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Fragment>
+                );
+              })()}
               <div className="mt-3 pt-3 border-t border-slate-700 flex justify-between">
-                <button type="button" onClick={() => { onChange(today); setOpen(false); }} className="text-xs text-noaa-sky hover:text-noaa-light font-medium">Today</button>
+                <button type="button" onClick={() => { onChange(today); setView('days'); setOpen(false); }} className="text-xs text-noaa-sky hover:text-noaa-light font-medium">Today</button>
                 <button type="button" onClick={() => setOpen(false)} className="text-xs text-slate-400 hover:text-white font-medium">Close</button>
               </div>
             </div>
@@ -3295,7 +3346,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `nwr-maintenance-data-${new Date().toISOString().split('T')[0]}.csv`;
+        a.download = `nwr-maintenance-data-${new Date().toLocaleDateString('en-CA')}.csv`;
         a.click();
       };
 
