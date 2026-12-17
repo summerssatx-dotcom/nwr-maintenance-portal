@@ -2859,12 +2859,14 @@
         completed: 'bg-emerald-700 hover:bg-emerald-600'
       };
 
-      const txChipColor = (tx) => {
-        if (!tx) return 'bg-slate-600 hover:bg-slate-500';
-        if (tx.includes('Crown')) return 'bg-teal-600 hover:bg-teal-500';
-        if (tx.includes('Armstrong')) return 'bg-blue-600 hover:bg-blue-500';
-        return 'bg-purple-600 hover:bg-purple-500'; // Nautel
+      // Transmitter color: tinted chip + accent bar (Crown teal, Armstrong blue, Nautel purple)
+      const txChip = (tx) => {
+        if (!tx) return { chip: 'bg-slate-500/15 border-slate-400 text-slate-100', icon: 'text-slate-300' };
+        if (tx.includes('Crown')) return { chip: 'bg-teal-500/15 border-teal-400 text-teal-50', icon: 'text-teal-300' };
+        if (tx.includes('Armstrong')) return { chip: 'bg-blue-500/15 border-blue-400 text-blue-50', icon: 'text-blue-300' };
+        return { chip: 'bg-purple-500/15 border-purple-400 text-purple-50', icon: 'text-purple-300' }; // Nautel
       };
+      const typeIcon = (t) => t === 'routine' ? 'ClipboardCheck' : 'Wrench';
 
       const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
       const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
@@ -2963,31 +2965,37 @@
             </div>
             <div className="grid grid-cols-7 gap-1.5">
               {days.map((day, idx) => {
-                if (!day) return <div key={idx} className="min-h-28 bg-slate-900/30 rounded-lg" />;
+                if (!day) return <div key={idx} className="min-h-16 sm:min-h-24 lg:min-h-28 bg-slate-900/20 rounded-lg" />;
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const dayEvents = getEventsForDate(day);
                 const isToday = dateStr === today;
                 return (
                   <div key={idx} onClick={() => openAddModal(dateStr)}
-                    className={`min-h-28 p-2 rounded-lg cursor-pointer transition-all hover:ring-2 hover:ring-noaa-sky/50 ${isToday ? 'bg-noaa-sky/15 ring-2 ring-noaa-sky/40' : 'bg-slate-900/50'}`}>
-                    <div className={`text-sm font-bold mb-1.5 ${isToday ? 'text-noaa-sky' : 'text-slate-300'}`}>{day}</div>
+                    className={`min-h-16 sm:min-h-24 lg:min-h-28 p-1 sm:p-2 rounded-lg cursor-pointer transition-all hover:ring-1 hover:ring-noaa-sky/50 hover:bg-slate-800/60 ${isToday ? 'bg-noaa-sky/10 ring-1 ring-noaa-sky/50' : 'bg-slate-900/50'}`}>
+                    <div className="mb-1 sm:mb-1.5">
+                      <span className={`inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full text-[11px] sm:text-xs font-semibold ${isToday ? 'bg-noaa-sky text-white shadow shadow-sky-500/40' : 'text-slate-400'}`}>{day}</span>
+                    </div>
                     <div className="space-y-1">
                       {dayEvents.slice(0, 3).map(ev => {
                         const site = SITES.find(s => s.id === ev.siteId);
                         const status = getEventStatus(ev);
                         const completed = status === 'completed';
                         const pastdue = status === 'pastdue';
+                        const c = txChip(site?.tx);
+                        const label = `${site?.name || ev.siteId} — ${ev.type === 'routine' ? 'Routine' : 'Non-Routine'}${ev.notes ? ' — ' + ev.notes : ''}${completed ? ' (Completed)' : pastdue ? ' (Past Due)' : ''}`;
                         return (
-                          <div key={ev.id} onClick={(e) => { e.stopPropagation(); openEditModal(ev); }}
-                            className={`text-[11px] px-1.5 py-1 rounded cursor-pointer flex items-center gap-1 w-full text-white transition-colors ${txChipColor(site?.tx)} ${completed ? 'opacity-60' : ''}`}>
-                            <Icon name={ev.type === 'routine' ? 'Glasses' : 'Wrench'} className="w-3 h-3 flex-shrink-0 opacity-90" />
-                            <span className={`font-semibold flex-shrink-0 ${completed ? 'line-through' : ''}`}>{site?.id || ev.siteId}</span>
-                            {pastdue && <span className="w-1.5 h-1.5 rounded-full bg-red-400 flex-shrink-0" title="Past Due" />}
-                            {ev.notes && <span className={`truncate opacity-80 min-w-0 ${completed ? 'line-through' : ''}`}>&nbsp;·&nbsp;{ev.notes}</span>}
+                          <div key={ev.id} onClick={(e) => { e.stopPropagation(); openEditModal(ev); }} title={label}
+                            className={`w-full min-w-0 rounded-md border-l-[3px] px-1 sm:px-1.5 py-0.5 sm:py-1 cursor-pointer transition hover:brightness-125 ${c.chip} ${pastdue ? 'ring-1 ring-red-400/80' : ''} ${completed ? 'opacity-50' : ''}`}>
+                            <div className="flex items-center gap-1 min-w-0">
+                              <Icon name={completed ? 'CheckCircle2' : pastdue ? 'AlertCircle' : typeIcon(ev.type)}
+                                className={`hidden sm:block w-3 h-3 shrink-0 ${completed ? 'text-emerald-300' : pastdue ? 'text-red-300' : c.icon}`} />
+                              <span className="text-[10px] sm:text-[11px] font-bold tracking-wide leading-tight truncate">{site?.id || ev.siteId}</span>
+                            </div>
+                            {ev.notes && <p className="hidden lg:block text-[10px] leading-tight opacity-70 truncate mt-0.5">{ev.notes}</p>}
                           </div>
                         );
                       })}
-                      {dayEvents.length > 3 && <div className="text-[11px] text-slate-400 pl-1 font-medium">+{dayEvents.length - 3} more</div>}
+                      {dayEvents.length > 3 && <div className="text-[10px] sm:text-[11px] text-slate-400 pl-1 font-medium">+{dayEvents.length - 3}<span className="hidden sm:inline"> more</span></div>}
                     </div>
                   </div>
                 );
@@ -2996,16 +3004,16 @@
           </div>
 
           {/* Legend */}
-          <div className="px-4 pb-4 flex flex-wrap gap-4 text-sm border-t border-slate-700/50 pt-4">
-            <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-purple-500" /><span className="text-slate-300">Nautel</span></div>
-            <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-blue-500" /><span className="text-slate-300">Armstrong</span></div>
-            <div className="flex items-center gap-2"><div className="w-3 h-3 rounded bg-teal-500" /><span className="text-slate-300">Crown</span></div>
-            <span className="text-slate-600">|</span>
-            <div className="flex items-center gap-2"><span className="text-slate-400 line-through text-xs">ABC</span><span className="text-slate-300">Completed</span></div>
-            <div className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-red-400" /><span className="text-slate-300">Past Due</span></div>
-            <span className="text-slate-600">|</span>
-            <div className="flex items-center gap-2"><Icon name="Glasses" className="w-4 h-4 text-slate-400" /><span className="text-slate-300">Routine</span></div>
-            <div className="flex items-center gap-2"><Icon name="Wrench" className="w-4 h-4 text-slate-400" /><span className="text-slate-300">Non-Routine</span></div>
+          <div className="px-4 pb-4 pt-4 border-t border-slate-700/50 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-slate-300">
+            {[['Nautel', 'bg-purple-500/15 border-purple-400'], ['Armstrong', 'bg-blue-500/15 border-blue-400'], ['Crown', 'bg-teal-500/15 border-teal-400']].map(([n, cls]) => (
+              <div key={n} className="flex items-center gap-2"><span className={`w-4 h-3 rounded-sm border-l-[3px] ${cls}`} />{n}</div>
+            ))}
+            <span className="hidden sm:block w-px h-4 bg-slate-700" />
+            <div className="flex items-center gap-1.5"><Icon name="ClipboardCheck" className="w-4 h-4 text-slate-400" />Routine</div>
+            <div className="flex items-center gap-1.5"><Icon name="Wrench" className="w-4 h-4 text-slate-400" />Non-Routine</div>
+            <span className="hidden sm:block w-px h-4 bg-slate-700" />
+            <div className="flex items-center gap-1.5"><Icon name="CheckCircle2" className="w-4 h-4 text-emerald-400" />Completed</div>
+            <div className="flex items-center gap-1.5"><Icon name="AlertCircle" className="w-4 h-4 text-red-400" />Past Due</div>
           </div>
 
           {/* Modal */}
@@ -3050,7 +3058,7 @@
                       <div className="flex gap-4">
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input type="radio" checked={form.type === 'routine'} onChange={() => setForm({ ...form, type: 'routine' })} />
-                          <Icon name="Glasses" className="w-4 h-4 text-slate-400" />
+                          <Icon name="ClipboardCheck" className="w-4 h-4 text-slate-400" />
                           <span className="text-white text-sm">Routine Inspection</span>
                         </label>
                         <label className="flex items-center gap-2 cursor-pointer">
@@ -3061,7 +3069,7 @@
                       </div>
                     ) : (
                       <div className="w-full bg-slate-900 border border-slate-700 text-white rounded-lg p-2.5 opacity-70 flex items-center gap-2">
-                        <Icon name={form.type === 'routine' ? 'Glasses' : 'Wrench'} className="w-4 h-4 text-slate-400" />
+                        <Icon name={typeIcon(form.type)} className="w-4 h-4 text-slate-400" />
                         <span>{form.type === 'routine' ? 'Routine Inspection' : 'Non-Routine'}</span>
                       </div>
                     )}
@@ -4303,21 +4311,21 @@
                     <h1 className="font-extrabold text-white text-xl md:text-3xl tracking-tight leading-tight" style={{textShadow: '0 2px 12px rgba(0,0,0,0.45)'}}>
                       NWR Manager
                     </h1>
-                    <p className="text-[10px] md:text-xs text-sky-300/90 uppercase tracking-[0.18em] font-semibold truncate">
-                      <span className="hidden sm:inline">National Weather Service • </span>Maintenance Portal
+                    <p className="text-[10px] md:text-xs text-sky-300/90 uppercase tracking-[0.1em] md:tracking-[0.16em] font-semibold leading-snug sm:whitespace-nowrap">
+                      <span className="block sm:inline">Austin / San Antonio WFO<span className="hidden sm:inline"> • </span></span><span className="block sm:inline">NWR Maintenance Portal</span>
                     </p>
                   </div>
                 </div>
                 
                 <nav className="hidden md:flex gap-1 bg-slate-950/50 backdrop-blur-xl rounded-2xl p-1.5 border border-white/10 shadow-2xl shadow-black/30">
                   {navItems.map(n => (
-                    <button key={n.id} onClick={() => setTab(n.id)}
-                      className={`px-3.5 lg:px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 ${
+                    <button key={n.id} onClick={() => setTab(n.id)} title={n.label} aria-label={n.label}
+                      className={`px-3 xl:px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 ${
                         tab === n.id
                           ? 'bg-gradient-to-b from-sky-500 to-noaa-light text-white shadow-lg shadow-sky-500/25 ring-1 ring-white/20'
                           : 'text-slate-300 hover:text-white hover:bg-white/10'
                       }`}>
-                      <Icon name={n.icon} className="w-4 h-4" /> {n.label}
+                      <Icon name={n.icon} className="w-4 h-4" /><span className="hidden xl:inline">{n.label}</span>
                     </button>
                   ))}
                 </nav>
